@@ -13,13 +13,13 @@
 
         body {
             margin: 0;
-            background-color: #f2faff;
-            color: #333;
+            background-color: #F7F3E9;
+            color: #333333;
         }
 
         /* Header */
         .header {
-            background-color: #6bb6d9;
+            background-color: #879477;
             color: white;
             text-align: center;
             padding: 20px;
@@ -37,7 +37,7 @@
 
         /* Navigation */
         nav {
-            background-color: white;
+            background-color: #F1EBDD;
             text-align: center;
             padding: 12px;
             box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
@@ -45,13 +45,13 @@
 
         nav a {
             text-decoration: none;
-            color: #287da5;
+            color: #424B3A;
             font-weight: bold;
             margin: 0 12px;
         }
 
         nav a:hover {
-            color: #155d7d;
+            color: #68785A;
         }
 
         /* Main Form */
@@ -62,7 +62,7 @@
         }
 
         .form-box {
-            background-color: white;
+            background-color: #FFFDF7;
             padding: 30px;
             border-radius: 8px;
             box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
@@ -70,7 +70,7 @@
 
         .form-box h2 {
             text-align: center;
-            color: #287da5;
+            color: #424B3A;
             margin-bottom: 25px;
         }
 
@@ -91,22 +91,30 @@
         /* Input Fields */
         input[type="text"],
         input[type="date"],
+        input[type="file"],
         select,
         textarea {
             width: 100%;
             padding: 10px;
-            border: 1px solid #b7dbea;
+            border: 1px solid #D8D5C8;
             border-radius: 5px;
             outline: none;
-            background-color: white;
+            background-color: #FFFFFF;
             font-size: 14px;
+        }
+
+        input[type="file"] {
+            border: 1px dashed #D8D5C8;
+            background-color: #FFFFFF;
+            cursor: pointer;
         }
 
         input[type="text"]:focus,
         input[type="date"]:focus,
+        input[type="file"]:focus,
         select:focus,
         textarea:focus {
-            border-color: #6bb6d9;
+            border-color: #788768;
         }
 
         textarea {
@@ -126,12 +134,12 @@
         }
 
         .btn-submit {
-            background-color: #6bb6d9;
+            background-color: #788768;
             color: white;
         }
 
         .btn-submit:hover {
-            background-color: #4d9fc5;
+            background-color: #68785A;
         }
 
         .btn-submit:disabled {
@@ -140,12 +148,12 @@
         }
 
         .btn-reset {
-            background-color: #e0e0e0;
-            color: #333;
+            background-color: #F1EBDD;
+            color: #333333;
         }
 
         .btn-reset:hover {
-            background-color: #cccccc;
+            background-color: #D8D5C8;
         }
 
         .status-alert {
@@ -176,19 +184,19 @@
         }
 
         .links a {
-            color: #287da5;
+            color: #424B3A;
             text-decoration: none;
             font-weight: bold;
             margin: 0 8px;
         }
 
         .links a:hover {
-            color: #155d7d;
+            color: #68785A;
         }
 
         /* Footer */
         footer {
-            background-color: #4d9fc5;
+            background-color: #879477;
             color: white;
             text-align: center;
             padding: 15px;
@@ -341,11 +349,21 @@
                         </td>
                     </tr>
 
+                    <!-- Upload Document / Image -->
+                    <tr>
+                        <td>Upload Document / Image</td>
+                        <td>
+                            <input type="file" id="documentFile" accept="image/*,.pdf,.doc,.docx" onchange="handleFileSelect(event)">
+                            <div id="filePreview" style="margin-top: 8px; font-size: 13px; color: #424B3A; display: none;"></div>
+                            <small style="color: #666666; font-size: 12px; display: block; margin-top: 4px;">Optional: Attach medical certificate, letter, or prescription (JPG, PNG, PDF, DOC. Max 5MB).</small>
+                        </td>
+                    </tr>
+
                     <!-- Buttons -->
                     <tr>
                         <td colspan="2" align="center">
                             <button type="submit" id="submitBtn" class="btn-submit">Submit Leave</button>
-                            <button type="reset" class="btn-reset">Clear</button>
+                            <button type="reset" class="btn-reset" onclick="resetFormState()">Clear</button>
                         </td>
                     </tr>
                 </table>
@@ -364,21 +382,98 @@
     <script src="supabase.js"></script>
 
     <script>
+        let selectedFile = null;
+
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            const preview = document.getElementById("filePreview");
+            if (!file) {
+                selectedFile = null;
+                if (preview) preview.style.display = "none";
+                return;
+            }
+
+            // Max file size: 5MB
+            if (file.size > 5 * 1024 * 1024) {
+                alert("File size exceeds 5MB limit. Please choose a smaller file.");
+                event.target.value = "";
+                selectedFile = null;
+                if (preview) preview.style.display = "none";
+                return;
+            }
+
+            selectedFile = file;
+            const safeFileName = escapeHtml(file.name);
+            const sizeKB = Math.round(file.size / 1024);
+
+            if (preview) {
+                preview.style.display = "block";
+                if (file.type.startsWith("image/")) {
+                    const reader = new FileReader();
+                    reader.onload = function(e) {
+                        preview.innerHTML = `
+                            <div style="display: flex; align-items: center; gap: 10px; margin-top: 4px;">
+                                <img src="${e.target.result}" alt="Preview" style="max-height: 50px; max-width: 80px; border-radius: 4px; border: 1px solid #D8D5C8;">
+                                <span>🖼️ <b>${safeFileName}</b> (${sizeKB} KB)</span>
+                            </div>
+                        `;
+                    };
+                    reader.readAsDataURL(file);
+                } else {
+                    preview.innerHTML = `📄 <b>${safeFileName}</b> (${sizeKB} KB)`;
+                }
+            }
+        }
+
+        function resetFormState() {
+            selectedFile = null;
+            const preview = document.getElementById("filePreview");
+            if (preview) {
+                preview.style.display = "none";
+                preview.innerHTML = "";
+            }
+            const docInput = document.getElementById("documentFile");
+            if (docInput) docInput.value = "";
+        }
+
         // Auto-fill logged-in student info if available
         window.addEventListener("DOMContentLoaded", () => {
-            try {
-                const sessionStudent = sessionStorage.getItem("currentStudent");
-                if (sessionStudent) {
-                    const student = JSON.parse(sessionStudent);
-                    if (student.student_name) document.getElementById("studentName").value = student.student_name;
-                    if (student.prn) document.getElementById("prn").value = student.prn;
-                    if (student.department) document.getElementById("department").value = student.department;
-                    if (student.year) document.getElementById("year").value = student.year;
+            const student = getSessionStudent();
+            if (student) {
+                if (student.student_name) document.getElementById("studentName").value = student.student_name;
+                if (student.prn) {
+                    const prnInput = document.getElementById("prn");
+                    prnInput.value = student.prn;
+                    prnInput.readOnly = true;
                 }
-            } catch (e) {
-                console.error("Session load error", e);
+                if (student.department) document.getElementById("department").value = student.department;
+                if (student.year) document.getElementById("year").value = student.year;
             }
         });
+
+        async function uploadDocumentToStorage(prn, file) {
+            const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+            const uniqueKey = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}_${safeName}`;
+            const filePath = `${prn}/${uniqueKey}`;
+
+            const { data: uploadData, error: uploadError } = await supabaseClient.storage
+                .from(STORAGE_BUCKET)
+                .upload(filePath, file, {
+                    cacheControl: "3600",
+                    upsert: false,
+                    contentType: file.type || undefined
+                });
+
+            if (uploadError) {
+                throw new Error("Document upload failed: " + uploadError.message);
+            }
+
+            const { data: urlData } = supabaseClient.storage
+                .from(STORAGE_BUCKET)
+                .getPublicUrl(uploadData.path);
+
+            return urlData ? urlData.publicUrl : null;
+        }
 
         async function handleLeaveSubmit(event) {
             event.preventDefault();
@@ -394,6 +489,12 @@
             const statusAlert = document.getElementById("statusAlert");
             const submitBtn = document.getElementById("submitBtn");
 
+            if (!/^\d{9}$/.test(prn)) {
+                statusAlert.className = "status-alert error";
+                statusAlert.innerText = "PRN must be a 9-digit number.";
+                return;
+            }
+
             // Date validation
             if (toDate < fromDate) {
                 statusAlert.className = "status-alert error";
@@ -401,73 +502,99 @@
                 return;
             }
 
+            if (!window.supabaseClient) {
+                statusAlert.className = "status-alert error";
+                statusAlert.innerText = "Supabase connection unavailable. Please refresh and try again.";
+                return;
+            }
+
             submitBtn.disabled = true;
-            submitBtn.innerText = "Submitting to Supabase...";
+            submitBtn.innerText = selectedFile ? "Uploading document..." : "Submitting to Supabase...";
+            statusAlert.className = "status-alert";
             statusAlert.style.display = "none";
 
-            const applicationRecord = {
-                student_name: studentName,
-                prn: prn,
-                department: department,
-                year: year,
-                leave_type: leaveType,
-                from_date: fromDate,
-                to_date: toDate,
-                reason: reason,
-                status: "Pending"
-            };
+            try {
+                let documentUrl = null;
+                if (selectedFile) {
+                    documentUrl = await uploadDocumentToStorage(prn, selectedFile);
+                    submitBtn.innerText = "Submitting to Supabase...";
+                }
 
-            let savedToCloud = false;
+                const sessionStudent = getSessionStudent();
+                const sessionToken = (sessionStudent && sessionStudent.session_token) ? sessionStudent.session_token : null;
 
-            // 1. Submit to Supabase Database
-            if (window.supabaseClient) {
-                try {
-                    const { data, error } = await supabaseClient
+                // 1. Try hardened RPC insert first
+                const { data: rpcData, error: rpcError } = await supabaseClient.rpc("submit_leave_application", {
+                    p_session_token: sessionToken,
+                    p_student_name: studentName,
+                    p_prn: prn,
+                    p_department: department,
+                    p_year: year,
+                    p_leave_type: leaveType,
+                    p_from_date: fromDate,
+                    p_to_date: toDate,
+                    p_reason: reason,
+                    p_document_url: documentUrl
+                });
+
+                if (!rpcError && rpcData) {
+                    if (!rpcData.success) {
+                        throw new Error(rpcData.error || "Could not submit leave application.");
+                    }
+                } else if (isRpcMissingError(rpcError)) {
+                    // Fallback to direct insert if RPC functions haven't been run yet
+                    const applicationRecord = {
+                        student_name: studentName,
+                        prn: prn,
+                        department: department,
+                        year: year,
+                        leave_type: leaveType,
+                        from_date: fromDate,
+                        to_date: toDate,
+                        reason: reason,
+                        document_url: documentUrl,
+                        status: "Pending"
+                    };
+
+                    const { error: insertError } = await supabaseClient
                         .from("leave_applications")
                         .insert([applicationRecord]);
 
-                    if (!error) {
-                        savedToCloud = true;
-                    } else {
-                        console.warn("Supabase insert error:", error);
-                        // If RLS or table name issue, we still fall back gracefully
+                    if (insertError) {
+                        throw new Error(insertError.message || "Failed to save leave application.");
                     }
-                } catch (err) {
-                    console.error("Supabase network error:", err);
+                } else {
+                    throw rpcError || new Error("Failed to submit leave application.");
                 }
-            }
 
-            // 2. Also keep LocalStorage synced as offline backup
-            try {
-                let localApps = JSON.parse(localStorage.getItem("leaveApplications")) || [];
-                localApps.push({
-                    studentName: studentName,
-                    prn: prn,
-                    department: department,
-                    year: year,
-                    leaveType: leaveType,
-                    fromDate: fromDate,
-                    toDate: toDate,
-                    reason: reason,
-                    status: "Pending"
-                });
-                localStorage.setItem("leaveApplications", JSON.stringify(localApps));
+                statusAlert.className = "status-alert success";
+                statusAlert.style.display = "block";
+                statusAlert.innerHTML = `
+                    ✅ Leave application submitted successfully to Supabase Cloud Database!<br>
+                    <a href="status_tracker.html?prn=${encodeURIComponent(prn)}" style="color: #166534; text-decoration: underline;">
+                        Click here to Track Application Status for PRN: ${escapeHtml(prn)}
+                    </a>
+                `;
+
+                document.getElementById("leaveForm").reset();
+                resetFormState();
+
+                // Restore logged-in student profile fields after reset
+                if (sessionStudent) {
+                    if (sessionStudent.student_name) document.getElementById("studentName").value = sessionStudent.student_name;
+                    if (sessionStudent.prn) document.getElementById("prn").value = sessionStudent.prn;
+                    if (sessionStudent.department) document.getElementById("department").value = sessionStudent.department;
+                    if (sessionStudent.year) document.getElementById("year").value = sessionStudent.year;
+                }
             } catch (err) {
-                console.warn("Local storage cache warning:", err);
+                console.error("Leave submission error:", err);
+                statusAlert.className = "status-alert error";
+                statusAlert.style.display = "block";
+                statusAlert.innerText = "❌ Error: " + (err.message || "Unable to save to Supabase.");
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.innerText = "Submit Leave";
             }
-
-            submitBtn.disabled = false;
-            submitBtn.innerText = "Submit Leave";
-
-            statusAlert.className = "status-alert success";
-            statusAlert.innerHTML = `
-                ✅ Leave application submitted successfully ${savedToCloud ? "to Cloud Database!" : "!"}<br>
-                <a href="status_tracker.html?prn=${encodeURIComponent(prn)}" style="color: #166534; text-decoration: underline;">
-                    Click here to Track Application Status for PRN: ${prn}
-                </a>
-            `;
-
-            document.getElementById("leaveForm").reset();
         }
     </script>
 </body>

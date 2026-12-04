@@ -14,7 +14,8 @@
         }
 
         body {
-            background: #f4f6f9;
+            background: #F7F3E9;
+            color: #333333;
         }
 
         /* SIDEBAR */
@@ -22,7 +23,7 @@
             position: fixed;
             width: 240px;
             height: 100vh;
-            background: #1e293b;
+            background: #879477;
             padding: 25px 15px;
             color: white;
             z-index: 100;
@@ -38,7 +39,7 @@
             display: block;
             padding: 12px 16px;
             margin: 7px 0;
-            color: #cbd5e1;
+            color: #F7F3E9;
             text-decoration: none;
             border-radius: 7px;
             font-size: 15px;
@@ -46,12 +47,12 @@
         }
 
         .sidebar a:hover {
-            background: #334155;
+            background: #68785A;
             color: white;
         }
 
         .sidebar .active {
-            background: #2563eb;
+            background: #424B3A;
             color: white;
             font-weight: bold;
         }
@@ -73,7 +74,7 @@
         }
 
         .topbar {
-            background: white;
+            background: #FFFDF7;
             padding: 20px 25px;
             border-radius: 10px;
             display: flex;
@@ -85,7 +86,7 @@
 
         .topbar h1 {
             font-size: 24px;
-            color: #1e293b;
+            color: #424B3A;
         }
 
         .topbar-actions {
@@ -96,7 +97,7 @@
 
         .btn-refresh {
             padding: 8px 15px;
-            background: #2563eb;
+            background: #788768;
             color: white;
             border: none;
             border-radius: 6px;
@@ -106,7 +107,7 @@
         }
 
         .btn-refresh:hover {
-            background: #1d4ed8;
+            background: #68785A;
         }
 
         /* CARDS */
@@ -118,14 +119,14 @@
         }
 
         .card {
-            background: white;
+            background: #FFFDF7;
             padding: 22px;
             border-radius: 10px;
-            box-shadow: 0 2px 8px #ddd;
+            box-shadow: 0 2px 8px #D8D5C8;
         }
 
         .card h3 {
-            color: #64748b;
+            color: #424B3A;
             font-size: 14px;
             margin-bottom: 10px;
             text-transform: uppercase;
@@ -135,7 +136,7 @@
         .card p {
             font-size: 32px;
             font-weight: bold;
-            color: #2563eb;
+            color: #788768;
         }
 
         .card.card-pending p {
@@ -148,10 +149,10 @@
 
         /* TABLE */
         .table-box {
-            background: white;
+            background: #FFFDF7;
             padding: 25px;
             border-radius: 10px;
-            box-shadow: 0 2px 8px #ddd;
+            box-shadow: 0 2px 8px #D8D5C8;
             overflow-x: auto;
         }
 
@@ -164,7 +165,7 @@
 
         .table-header-row h2 {
             font-size: 20px;
-            color: #1e293b;
+            color: #424B3A;
         }
 
         table {
@@ -174,13 +175,13 @@
 
         th, td {
             padding: 12px 10px;
-            border-bottom: 1px solid #e2e8f0;
+            border-bottom: 1px solid #D8D5C8;
             text-align: center;
             font-size: 14px;
         }
 
         th {
-            background: #1e293b;
+            background: #879477;
             color: white;
         }
 
@@ -288,7 +289,7 @@
         <a href="status_tracker.html">📊 Track Status</a>
         <a href="student_login.html">👨‍🎓 Student Portal</a>
         <a href="index.html">🌐 Main Home</a>
-        <a href="admin-login.html" class="logout" onclick="logoutAdmin()">🚪 Logout</a>
+        <a href="admin-login.html" class="logout" onclick="logoutAdmin(event)">🚪 Logout</a>
     </div>
 
     <!-- MAIN -->
@@ -343,6 +344,7 @@
                         <th>From</th>
                         <th>To</th>
                         <th>Reason</th>
+                        <th>Attachment</th>
                         <th>Status</th>
                         <th>Action</th>
                     </tr>
@@ -362,69 +364,103 @@
 
     <script>
         let allApplications = [];
+        let totalRegisteredStudents = null;
 
-        function logoutAdmin() {
-            sessionStorage.removeItem("adminUser");
+        async function logoutAdmin(event) {
+            if (event) event.preventDefault();
+            const adminUser = getSessionAdmin();
+            if (window.supabaseClient && adminUser && adminUser.session_token) {
+                try {
+                    await supabaseClient.rpc("logout_session", { p_session_token: adminUser.session_token });
+                } catch (e) {}
+            }
+            clearSessionAdmin();
             window.location.href = "admin-login.html";
         }
 
+        function requireAdminSession() {
+            const adminUser = getSessionAdmin();
+            if (!adminUser || !adminUser.username) {
+                window.location.replace("admin-login.html");
+                return null;
+            }
+            return adminUser;
+        }
+
         async function loadApplications() {
+            const adminUser = requireAdminSession();
+            if (!adminUser) return;
+
             const table = document.getElementById("leaveTable");
             const emptyMessage = document.getElementById("emptyMessage");
             const sourceIndicator = document.getElementById("sourceIndicator");
 
-            table.innerHTML = `<tr><td colspan="10" style="padding: 20px;">Loading applications...</td></tr>`;
+            table.innerHTML = `<tr><td colspan="11" style="padding: 20px;">Loading applications from Supabase...</td></tr>`;
             emptyMessage.style.display = "none";
 
-            let apps = [];
-            let loadedFromCloud = false;
+            if (!window.supabaseClient) {
+                sourceIndicator.innerText = "🔴 Supabase Connection Unavailable";
+                table.innerHTML = "";
+                emptyMessage.innerText = "Unable to connect to Supabase database.";
+                emptyMessage.style.display = "block";
+                return;
+            }
 
-            // 1. Fetch from Supabase
-            if (window.supabaseClient) {
-                try {
-                    const { data, error } = await supabaseClient
-                        .from("leave_applications")
-                        .select("*")
-                        .order("created_at", { ascending: false });
+            try {
+                let apps = [];
+                totalRegisteredStudents = null;
 
-                    if (!error && Array.isArray(data)) {
-                        apps = data;
-                        loadedFromCloud = true;
-                    } else if (error) {
-                        console.warn("Supabase query error:", error);
+                if (adminUser.session_token) {
+                    const { data: rpcData, error: rpcError } = await supabaseClient.rpc("admin_get_dashboard_data", {
+                        p_session_token: adminUser.session_token
+                    });
+
+                    if (!rpcError && rpcData) {
+                        if (!rpcData.success) {
+                            clearSessionAdmin();
+                            window.location.replace("admin-login.html");
+                            return;
+                        }
+                        apps = rpcData.applications || [];
+                        totalRegisteredStudents = rpcData.total_registered_students ?? null;
+                    } else if (isRpcMissingError(rpcError)) {
+                        const [leavesRes, studentsRes] = await Promise.all([
+                            supabaseClient.from("leave_applications").select("*").order("created_at", { ascending: false }),
+                            supabaseClient.from("students").select("id", { count: "exact", head: true })
+                        ]);
+                        if (leavesRes.error) throw leavesRes.error;
+                        apps = leavesRes.data || [];
+                        if (!studentsRes.error && typeof studentsRes.count === "number") {
+                            totalRegisteredStudents = studentsRes.count;
+                        }
+                    } else {
+                        throw rpcError || new Error("Unable to load dashboard data.");
                     }
-                } catch (err) {
-                    console.error("Supabase network error:", err);
+                } else {
+                    // Fallback when admin logged in before RPC functions were deployed
+                    const [leavesRes, studentsRes] = await Promise.all([
+                        supabaseClient.from("leave_applications").select("*").order("created_at", { ascending: false }),
+                        supabaseClient.from("students").select("id", { count: "exact", head: true })
+                    ]);
+                    if (leavesRes.error) throw leavesRes.error;
+                    apps = leavesRes.data || [];
+                    if (!studentsRes.error && typeof studentsRes.count === "number") {
+                        totalRegisteredStudents = studentsRes.count;
+                    }
                 }
+
+                allApplications = apps;
+                sourceIndicator.innerText = "🟢 Connected to Supabase Cloud";
+
+                renderTable(apps);
+                updateDashboardMetrics(apps);
+            } catch (err) {
+                console.error("Supabase query error:", err);
+                sourceIndicator.innerText = "🔴 Error Loading Supabase Data";
+                table.innerHTML = "";
+                emptyMessage.innerText = "Error loading applications: " + (err.message || "Database error");
+                emptyMessage.style.display = "block";
             }
-
-            // 2. Fallback to LocalStorage if cloud returned nothing
-            if (apps.length === 0) {
-                try {
-                    const localApps = JSON.parse(localStorage.getItem("leaveApplications")) || [];
-                    apps = localApps.map((a, idx) => ({
-                        id: idx + 1,
-                        student_name: a.studentName,
-                        prn: a.prn,
-                        department: a.department,
-                        leave_type: a.leaveType,
-                        from_date: a.fromDate,
-                        to_date: a.toDate,
-                        reason: a.reason,
-                        status: a.status || "Pending",
-                        isLocal: true,
-                        localIndex: idx
-                    }));
-                } catch (e) {}
-            }
-
-            allApplications = apps;
-            sourceIndicator.innerText = loadedFromCloud
-                ? "🟢 Connected to Supabase Cloud"
-                : "🟠 Showing Local Backup Data";
-
-            renderTable(apps);
-            updateDashboardMetrics(apps);
         }
 
         function renderTable(apps) {
@@ -433,6 +469,7 @@
             table.innerHTML = "";
 
             if (!apps || apps.length === 0) {
+                emptyMessage.innerText = "No leave applications found in the database.";
                 emptyMessage.style.display = "block";
                 return;
             }
@@ -444,38 +481,43 @@
                 const statusClass = statusStr.toLowerCase();
                 const displayId = app.id ? `LA${String(app.id).padStart(3, "0")}` : `LA${String(index + 1).padStart(3, "0")}`;
 
-                let actionHtml = "";
-                if (statusStr === "Pending") {
-                    actionHtml = `
-                        <button class="btn-action btn-approve" onclick="updateStatus(${app.id}, 'Approved', ${app.isLocal ? app.localIndex : -1})">
+                const actionHtml = statusStr === "Pending"
+                    ? `
+                        <button class="btn-action btn-approve" onclick="updateStatus(${Number(app.id)}, 'Approved')">
                             Approve
                         </button>
-                        <button class="btn-action btn-reject" onclick="updateStatus(${app.id}, 'Rejected', ${app.isLocal ? app.localIndex : -1})">
+                        <button class="btn-action btn-reject" onclick="updateStatus(${Number(app.id)}, 'Rejected')">
+                            Reject
+                        </button>
+                    `
+                    : `
+                        <button class="btn-action btn-approve" style="opacity: 0.6;" onclick="updateStatus(${Number(app.id)}, 'Approved')">
+                            Approve
+                        </button>
+                        <button class="btn-action btn-reject" style="opacity: 0.6;" onclick="updateStatus(${Number(app.id)}, 'Rejected')">
                             Reject
                         </button>
                     `;
-                } else {
-                    actionHtml = `
-                        <button class="btn-action btn-approve" style="opacity: 0.6;" onclick="updateStatus(${app.id}, 'Approved', ${app.isLocal ? app.localIndex : -1})">
-                            Approve
-                        </button>
-                        <button class="btn-action btn-reject" style="opacity: 0.6;" onclick="updateStatus(${app.id}, 'Rejected', ${app.isLocal ? app.localIndex : -1})">
-                            Reject
-                        </button>
-                    `;
-                }
+
+                const fullReason = app.reason || "";
+                const shortReason = fullReason.substring(0, 30) + (fullReason.length > 30 ? "..." : "");
+                const safeHref = getSafeDocumentHref(app.document_url);
+                const docLink = safeHref
+                    ? `<a href="${escapeHtml(safeHref)}" target="_blank" rel="noopener noreferrer" style="color: #424B3A; font-weight: bold; text-decoration: underline;">📎 View</a>`
+                    : `<span style="color: #94a3b8;">None</span>`;
 
                 table.innerHTML += `
                     <tr>
-                        <td><b>${displayId}</b></td>
-                        <td>${app.student_name || "N/A"}</td>
-                        <td>${app.prn || "N/A"}</td>
-                        <td>${app.department || "N/A"}</td>
-                        <td>${app.leave_type || "N/A"}</td>
-                        <td>${app.from_date || "N/A"}</td>
-                        <td>${app.to_date || "N/A"}</td>
-                        <td title="${app.reason || ''}">${(app.reason || "").substring(0, 30)}${(app.reason || "").length > 30 ? "..." : ""}</td>
-                        <td><span class="status status-${statusClass}">${statusStr}</span></td>
+                        <td><b>${escapeHtml(displayId)}</b></td>
+                        <td>${escapeHtml(app.student_name || "N/A")}</td>
+                        <td>${escapeHtml(app.prn || "N/A")}</td>
+                        <td>${escapeHtml(app.department || "N/A")}</td>
+                        <td>${escapeHtml(app.leave_type || "N/A")}</td>
+                        <td>${escapeHtml(app.from_date || "N/A")}</td>
+                        <td>${escapeHtml(app.to_date || "N/A")}</td>
+                        <td title="${escapeHtml(fullReason)}">${escapeHtml(shortReason)}</td>
+                        <td>${docLink}</td>
+                        <td><span class="status status-${escapeHtml(statusClass)}">${escapeHtml(statusStr)}</span></td>
                         <td>${actionHtml}</td>
                     </tr>
                 `;
@@ -496,13 +538,48 @@
             document.getElementById("totalApplications").innerText = apps.length;
             document.getElementById("pendingApplications").innerText = pendingCount;
             document.getElementById("approvedApplications").innerText = approvedCount;
-            document.getElementById("totalStudents").innerText = uniquePRNs.size;
+            document.getElementById("totalStudents").innerText =
+                typeof totalRegisteredStudents === "number"
+                    ? Math.max(totalRegisteredStudents, uniquePRNs.size)
+                    : uniquePRNs.size;
         }
 
-        async function updateStatus(recordId, newStatus, localIndex) {
-            // 1. Update in Supabase
-            if (window.supabaseClient && recordId && localIndex === -1) {
-                try {
+        async function updateStatus(recordId, newStatus) {
+            const adminUser = requireAdminSession();
+            if (!adminUser || !window.supabaseClient || !recordId) return;
+
+            try {
+                if (adminUser.session_token) {
+                    const { data: rpcData, error: rpcError } = await supabaseClient.rpc("admin_update_leave_status", {
+                        p_session_token: adminUser.session_token,
+                        p_leave_id: recordId,
+                        p_new_status: newStatus
+                    });
+
+                    if (!rpcError && rpcData) {
+                        if (!rpcData.success) {
+                            alert("Could not update status: " + (rpcData.error || "Unauthorized"));
+                            if ((rpcData.error || "").toLowerCase().includes("unauthorized")) {
+                                clearSessionAdmin();
+                                window.location.replace("admin-login.html");
+                            }
+                            return;
+                        }
+                    } else if (isRpcMissingError(rpcError)) {
+                        const { error } = await supabaseClient
+                            .from("leave_applications")
+                            .update({ status: newStatus })
+                            .eq("id", recordId);
+
+                        if (error) {
+                            alert("Could not update status on Supabase: " + error.message);
+                            return;
+                        }
+                    } else {
+                        alert("Could not update status on Supabase: " + (rpcError ? rpcError.message : "Unknown error"));
+                        return;
+                    }
+                } else {
                     const { error } = await supabaseClient
                         .from("leave_applications")
                         .update({ status: newStatus })
@@ -510,42 +587,25 @@
 
                     if (error) {
                         alert("Could not update status on Supabase: " + error.message);
+                        return;
                     }
-                } catch (err) {
-                    console.error("Status update error:", err);
                 }
+
+                await loadApplications();
+            } catch (err) {
+                console.error("Status update error:", err);
+                alert("Error updating status: " + (err.message || "Network error"));
             }
-
-            // 2. Also update in LocalStorage if present
-            try {
-                let localApps = JSON.parse(localStorage.getItem("leaveApplications")) || [];
-                if (localIndex >= 0 && localApps[localIndex]) {
-                    localApps[localIndex].status = newStatus;
-                } else {
-                    // Match by ID or PRN if possible
-                    localApps.forEach(item => {
-                        if (item.id === recordId) item.status = newStatus;
-                    });
-                }
-                localStorage.setItem("leaveApplications", JSON.stringify(localApps));
-            } catch (e) {}
-
-            // Reload immediately
-            loadApplications();
         }
 
         // Auto-load on page startup
         window.addEventListener("DOMContentLoaded", () => {
-            // Load admin greeting if saved in session
-            try {
-                const adminUser = sessionStorage.getItem("adminUser");
-                if (adminUser) {
-                    const parsed = JSON.parse(adminUser);
-                    if (parsed.full_name) {
-                        document.getElementById("adminWelcome").innerHTML = `Welcome, <b>${parsed.full_name}</b> 👋`;
-                    }
-                }
-            } catch (e) {}
+            const adminUser = requireAdminSession();
+            if (!adminUser) return;
+
+            if (adminUser.full_name) {
+                document.getElementById("adminWelcome").innerHTML = `Welcome, <b>${escapeHtml(adminUser.full_name)}</b> 👋`;
+            }
 
             loadApplications();
         });

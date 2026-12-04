@@ -13,13 +13,13 @@
 
         body {
             margin: 0;
-            background-color: #f2faff;
-            color: #333;
+            background-color: #F7F3E9;
+            color: #333333;
         }
 
         /* Header */
         .header {
-            background-color: #6bb6d9;
+            background-color: #879477;
             color: white;
             text-align: center;
             padding: 20px;
@@ -36,7 +36,7 @@
 
         /* Navigation */
         nav {
-            background-color: white;
+            background-color: #F1EBDD;
             text-align: center;
             padding: 12px;
             box-shadow: 0 2px 5px rgba(0,0,0,0.1);
@@ -44,13 +44,13 @@
 
         nav a {
             text-decoration: none;
-            color: #287da5;
+            color: #424B3A;
             font-weight: bold;
             margin: 0 12px;
         }
 
         nav a:hover {
-            color: #155d7d;
+            color: #68785A;
         }
 
         /* Login Box */
@@ -58,7 +58,7 @@
             width: 440px;
             max-width: 90%;
             margin: 40px auto;
-            background-color: white;
+            background-color: #FFFDF7;
             padding: 30px;
             border-radius: 8px;
             box-shadow: 0 2px 10px rgba(0,0,0,0.15);
@@ -66,7 +66,7 @@
 
         .login-box h2 {
             text-align: center;
-            color: #287da5;
+            color: #424B3A;
             margin-bottom: 20px;
         }
 
@@ -84,7 +84,8 @@
         .form-group select {
             width: 100%;
             padding: 10px;
-            border: 1px solid #b7dbea;
+            border: 1px solid #D8D5C8;
+            background-color: #FFFFFF;
             border-radius: 5px;
             outline: none;
             font-size: 14px;
@@ -92,7 +93,7 @@
 
         .form-group input:focus,
         .form-group select:focus {
-            border-color: #6bb6d9;
+            border-color: #788768;
         }
 
         /* Buttons */
@@ -102,7 +103,7 @@
             border-radius: 5px;
             cursor: pointer;
             font-weight: bold;
-            background-color: #6bb6d9;
+            background-color: #788768;
             color: white;
             width: 100%;
             font-size: 15px;
@@ -110,7 +111,7 @@
         }
 
         .btn-submit:hover {
-            background-color: #4d9fc5;
+            background-color: #68785A;
         }
 
         .btn-submit:disabled {
@@ -140,7 +141,7 @@
         }
 
         .toggle-link a {
-            color: #287da5;
+            color: #424B3A;
             text-decoration: none;
             font-weight: bold;
             cursor: pointer;
@@ -153,15 +154,15 @@
         .demo-credentials {
             margin-top: 20px;
             padding: 12px;
-            background: #e0f2fe;
+            background: #F1EBDD;
             border-radius: 6px;
             font-size: 13px;
-            color: #0369a1;
+            color: #424B3A;
         }
 
         /* Footer */
         footer {
-            background-color: #4d9fc5;
+            background-color: #879477;
             color: white;
             text-align: center;
             padding: 15px;
@@ -336,53 +337,101 @@
                 return;
             }
 
+            if (!window.supabaseClient) {
+                msg.className = "msg msg-error";
+                msg.innerText = "Database connection unavailable. Please refresh and try again.";
+                return;
+            }
+
             btn.disabled = true;
             btn.innerText = "Logging in...";
             msg.innerHTML = "";
 
             try {
-                let studentData = null;
+                let studentProfile = null;
+                let sessionToken = null;
 
-                // Check if student profile exists in Supabase
-                if (window.supabaseClient) {
-                    const { data, error } = await supabaseClient
+                // 1. Try hardened RPC function first
+                const { data: rpcData, error: rpcError } = await supabaseClient.rpc("student_login_or_register", {
+                    p_prn: prn,
+                    p_password: pass
+                });
+
+                if (!rpcError && rpcData) {
+                    if (!rpcData.success) {
+                        msg.className = "msg msg-error";
+                        msg.innerText = rpcData.error || "Login failed. Please check your credentials.";
+                        btn.disabled = false;
+                        btn.innerText = "Login";
+                        return;
+                    }
+                    studentProfile = rpcData.student;
+                    sessionToken = rpcData.session_token || null;
+                } else if (isRpcMissingError(rpcError)) {
+                    // Fallback if RPC functions are not yet installed in Supabase SQL Editor
+                    const { data: existing, error: fetchError } = await supabaseClient
                         .from("students")
-                        .select("*")
+                        .select("id, prn, student_name, department, year, password")
                         .eq("prn", prn)
                         .maybeSingle();
 
-                    if (!error && data) {
-                        studentData = data;
+                    if (fetchError) {
+                        throw fetchError;
                     }
-                }
 
-                // If student is not yet in database, initialize their profile
-                if (!studentData) {
-                    studentData = {
-                        prn: prn,
-                        student_name: "Student " + prn,
-                        department: "Computer Engineering",
-                        year: "Third Year"
-                    };
-
-                    // Persist student to Supabase students table in background
-                    if (window.supabaseClient) {
-                        supabaseClient
+                    if (existing) {
+                        if (existing.password !== pass) {
+                            msg.className = "msg msg-error";
+                            msg.innerText = "Invalid password for this PRN.";
+                            btn.disabled = false;
+                            btn.innerText = "Login";
+                            return;
+                        }
+                        studentProfile = {
+                            id: existing.id,
+                            prn: existing.prn,
+                            student_name: existing.student_name,
+                            department: existing.department,
+                            year: existing.year
+                        };
+                    } else {
+                        const newStudent = {
+                            prn: prn,
+                            student_name: "Student " + prn,
+                            department: "Computer Engineering",
+                            year: "Third Year",
+                            password: pass
+                        };
+                        const { data: inserted, error: insertError } = await supabaseClient
                             .from("students")
-                            .insert([{
-                                prn: prn,
-                                student_name: studentData.student_name,
-                                department: studentData.department,
-                                year: studentData.year,
-                                password: pass
-                            }])
-                            .then(() => {})
-                            .catch(() => {});
+                            .insert([newStudent])
+                            .select("id, prn, student_name, department, year")
+                            .single();
+
+                        if (insertError) {
+                            if (insertError.code === "23505") {
+                                msg.className = "msg msg-error";
+                                msg.innerText = "Student PRN already exists. Please login with your password.";
+                            } else {
+                                msg.className = "msg msg-error";
+                                msg.innerText = "Unable to save student record: " + insertError.message;
+                            }
+                            btn.disabled = false;
+                            btn.innerText = "Login";
+                            return;
+                        }
+                        studentProfile = inserted;
                     }
+                } else {
+                    throw rpcError || new Error("Unexpected authentication error.");
                 }
 
-                // Save logged in student session and redirect successfully
-                sessionStorage.setItem("currentStudent", JSON.stringify(studentData));
+                // Store active session (without password) in sessionStorage
+                setSessionStudent({
+                    ...studentProfile,
+                    session_token: sessionToken
+                });
+
                 msg.className = "msg msg-success";
                 msg.innerText = "Login successful! Redirecting...";
                 setTimeout(() => {
@@ -390,8 +439,10 @@
                 }, 700);
             } catch (err) {
                 console.error("Login error:", err);
-                sessionStorage.setItem("currentStudent", JSON.stringify({ prn: prn, student_name: "Student " + prn }));
-                window.location.href = "apply_leave.html";
+                msg.className = "msg msg-error";
+                msg.innerText = "Login error: " + (err.message || "Could not connect to Supabase.");
+                btn.disabled = false;
+                btn.innerText = "Login";
             }
         }
 
@@ -412,13 +463,52 @@
                 return;
             }
 
+            if (!window.supabaseClient) {
+                msg.className = "msg msg-error";
+                msg.innerText = "Database connection unavailable. Please refresh and try again.";
+                return;
+            }
+
             btn.disabled = true;
             btn.innerText = "Registering...";
             msg.innerHTML = "";
 
             try {
-                if (window.supabaseClient) {
-                    const { data, error } = await supabaseClient
+                const { data: rpcData, error: rpcError } = await supabaseClient.rpc("student_register", {
+                    p_prn: prn,
+                    p_student_name: name,
+                    p_department: dept,
+                    p_year: year,
+                    p_password: pass
+                });
+
+                if (!rpcError && rpcData) {
+                    if (!rpcData.success) {
+                        msg.className = "msg msg-error";
+                        msg.innerText = rpcData.error || "Registration failed.";
+                        btn.disabled = false;
+                        btn.innerText = "Register";
+                        return;
+                    }
+                } else if (isRpcMissingError(rpcError)) {
+                    // Check duplicate PRN before insert
+                    const { data: existing, error: checkError } = await supabaseClient
+                        .from("students")
+                        .select("id")
+                        .eq("prn", prn)
+                        .maybeSingle();
+
+                    if (checkError) throw checkError;
+
+                    if (existing) {
+                        msg.className = "msg msg-error";
+                        msg.innerText = "A student with this PRN is already registered. Please login instead.";
+                        btn.disabled = false;
+                        btn.innerText = "Register";
+                        return;
+                    }
+
+                    const { error: insertError } = await supabaseClient
                         .from("students")
                         .insert([{
                             prn: prn,
@@ -428,15 +518,21 @@
                             password: pass
                         }]);
 
-                    if (error) {
+                    if (insertError) {
                         msg.className = "msg msg-error";
-                        msg.innerText = "Registration failed: " + error.message;
+                        msg.innerText = insertError.code === "23505"
+                            ? "A student with this PRN is already registered. Please login instead."
+                            : "Registration failed: " + insertError.message;
                         btn.disabled = false;
                         btn.innerText = "Register";
                         return;
                     }
+                } else {
+                    throw rpcError || new Error("Unexpected registration error.");
                 }
 
+                btn.disabled = false;
+                btn.innerText = "Register";
                 msg.className = "msg msg-success";
                 msg.innerText = "Registration successful! Please login.";
                 setTimeout(() => {
@@ -447,7 +543,7 @@
             } catch (err) {
                 console.error("Registration error:", err);
                 msg.className = "msg msg-error";
-                msg.innerText = "Error registering: " + err.message;
+                msg.innerText = "Error registering: " + (err.message || "Could not connect to Supabase.");
                 btn.disabled = false;
                 btn.innerText = "Register";
             }

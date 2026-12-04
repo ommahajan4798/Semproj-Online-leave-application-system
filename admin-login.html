@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -14,13 +15,13 @@
         }
 
         body {
-            background-color: #f2faff;
-            color: #333;
+            background-color: #F7F3E9;
+            color: #333333;
         }
 
         /* Header */
         header {
-            background-color: #1e3a8a;
+            background-color: #879477;
             color: white;
             text-align: center;
             padding: 20px;
@@ -32,7 +33,7 @@
         }
 
         nav {
-            background-color: white;
+            background-color: #F1EBDD;
             text-align: center;
             padding: 12px;
             box-shadow: 0 2px 5px rgba(0,0,0,0.1);
@@ -40,13 +41,13 @@
 
         nav a {
             text-decoration: none;
-            color: #1e3a8a;
+            color: #424B3A;
             font-weight: bold;
             margin: 0 12px;
         }
 
         nav a:hover {
-            color: #1d4ed8;
+            color: #68785A;
         }
 
         .login-container {
@@ -60,7 +61,7 @@
         .login-box {
             width: 400px;
             max-width: 100%;
-            background: white;
+            background: #FFFDF7;
             padding: 35px;
             border-radius: 10px;
             box-shadow: 0 4px 15px rgba(0,0,0,0.1);
@@ -68,7 +69,7 @@
 
         .login-box h2 {
             text-align: center;
-            color: #1e3a8a;
+            color: #424B3A;
             margin-bottom: 25px;
         }
 
@@ -86,20 +87,21 @@
         .form-group input {
             width: 100%;
             padding: 11px;
-            border: 1px solid #cbd5e1;
+            background: #FFFFFF;
+            border: 1px solid #D8D5C8;
             border-radius: 6px;
             outline: none;
             font-size: 14px;
         }
 
         .form-group input:focus {
-            border-color: #1e3a8a;
+            border-color: #788768;
         }
 
         button {
             width: 100%;
             padding: 12px;
-            background: #1e3a8a;
+            background: #788768;
             color: white;
             border: none;
             border-radius: 6px;
@@ -110,7 +112,7 @@
         }
 
         button:hover {
-            background: #1d4ed8;
+            background: #68785A;
         }
 
         button:disabled {
@@ -136,15 +138,15 @@
         .demo-box {
             margin-top: 20px;
             padding: 12px;
-            background: #f1f5f9;
+            background: #F1EBDD;
             border-radius: 6px;
             font-size: 13px;
-            color: #475569;
+            color: #424B3A;
             text-align: center;
         }
 
         footer {
-            background-color: #1e293b;
+            background-color: #879477;
             color: white;
             text-align: center;
             padding: 15px;
@@ -170,27 +172,36 @@
 
     <div class="login-container">
         <div class="login-box">
+
             <h2>Admin Login</h2>
 
             <form onsubmit="handleAdminLogin(event)">
+
                 <div class="form-group">
                     <label>Admin ID / Username</label>
-                    <input type="text" id="id" placeholder="Enter Admin ID" required>
+                    <input type="text" id="id"
+                        placeholder="Enter Admin ID" required>
                 </div>
 
                 <div class="form-group">
                     <label>Password</label>
-                    <input type="password" id="pass" placeholder="Enter Password" required>
+                    <input type="password" id="pass"
+                        placeholder="Enter Password" required>
                 </div>
 
-                <button type="submit" id="loginBtn">Login to Dashboard</button>
+                <button type="submit" id="loginBtn">
+                    Login to Dashboard
+                </button>
+
             </form>
 
             <p id="msg" class="msg"></p>
 
             <div class="demo-box">
-                Default Admin: <b>rcpit</b> | Password: <b>Admin@123</b>
+                Default Admin: <b>rcpit</b> |
+                Password: <b>Admin@123</b>
             </div>
+
         </div>
     </div>
 
@@ -211,52 +222,79 @@
             const msg = document.getElementById("msg");
             const btn = document.getElementById("loginBtn");
 
+            if (!window.supabaseClient) {
+                msg.className = "msg msg-error";
+                msg.innerText = "Database connection unavailable. Please refresh and try again.";
+                return;
+            }
+
             btn.disabled = true;
             btn.innerText = "Verifying...";
             msg.innerHTML = "";
 
-            let authenticated = false;
-            let adminData = null;
+            try {
+                let adminData = null;
+                let sessionToken = null;
 
-            // 1. Check Supabase admins table
-            if (window.supabaseClient) {
-                try {
+                // 1. Verify via hardened server-side RPC
+                const { data: rpcData, error: rpcError } = await supabaseClient.rpc("admin_login", {
+                    p_username: id,
+                    p_password: pass
+                });
+
+                if (!rpcError && rpcData) {
+                    if (!rpcData.success) {
+                        btn.disabled = false;
+                        btn.innerText = "Login to Dashboard";
+                        msg.className = "msg msg-error";
+                        msg.innerText = rpcData.error || "Wrong Admin ID or Password";
+                        return;
+                    }
+                    adminData = rpcData.admin;
+                    sessionToken = rpcData.session_token || null;
+                } else if (isRpcMissingError(rpcError)) {
+                    // Fallback to direct admins table query if RPC functions haven't been installed yet
                     const { data, error } = await supabaseClient
                         .from("admins")
-                        .select("*")
+                        .select("id, username, full_name")
                         .eq("username", id)
                         .eq("password", pass)
                         .maybeSingle();
 
-                    if (!error && data) {
-                        authenticated = true;
-                        adminData = data;
-                    }
-                } catch (err) {
-                    console.warn("Supabase admin query error:", err);
+                    if (error) throw error;
+                    if (data) adminData = data;
+                } else {
+                    throw rpcError || new Error("Admin authentication failed.");
                 }
-            }
 
-            // 2. Fallback check for default credentials
-            if (!authenticated && id === "rcpit" && pass === "Admin@123") {
-                authenticated = true;
-                adminData = { username: "rcpit", full_name: "RCPIT Administrator" };
-            }
+                if (adminData) {
+                    setSessionAdmin({
+                        username: adminData.username,
+                        full_name: adminData.full_name,
+                        session_token: sessionToken
+                    });
 
-            if (authenticated) {
-                sessionStorage.setItem("adminUser", JSON.stringify(adminData));
-                msg.className = "msg msg-success";
-                msg.innerText = "Authentication successful! Redirecting...";
-                setTimeout(() => {
-                    window.location.href = "admin-dashboard.html";
-                }, 700);
-            } else {
+                    msg.className = "msg msg-success";
+                    msg.innerText = "Authentication successful! Redirecting...";
+
+                    setTimeout(() => {
+                        window.location.href = "admin-dashboard.html";
+                    }, 700);
+                } else {
+                    btn.disabled = false;
+                    btn.innerText = "Login to Dashboard";
+                    msg.className = "msg msg-error";
+                    msg.innerText = "Wrong Admin ID or Password";
+                }
+            } catch (err) {
+                console.error("Admin login error:", err);
                 btn.disabled = false;
                 btn.innerText = "Login to Dashboard";
                 msg.className = "msg msg-error";
-                msg.innerText = "Wrong Admin ID or Password";
+                msg.innerText = "Login error: " + (err.message || "Unable to connect to Supabase.");
             }
         }
     </script>
+
 </body>
 </html>

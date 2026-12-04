@@ -11,8 +11,8 @@
 }
 
 body {
-    background: #f4f7fb;
-    color: #1f2937;
+    background: #F7F3E9;
+    color: #333333;
 }
 
 
@@ -21,7 +21,7 @@ body {
 ============================== */
 
 .navbar {
-    background: #1e3a8a;
+    background: #879477;
     color: white;
     padding: 15px 7%;
     display: flex;
@@ -64,13 +64,13 @@ body {
 
 .hero h1 {
     font-size: 42px;
-    color: #1e3a8a;
+    color: #424B3A;
     margin-bottom: 15px;
 }
 
 .hero p {
     font-size: 18px;
-    color: #64748b;
+    color: #333333;
     line-height: 1.6;
     margin-bottom: 30px;
 }
@@ -78,7 +78,7 @@ body {
 .btn {
     display: inline-block;
     padding: 12px 25px;
-    background: #2563eb;
+    background: #788768;
     color: white;
     text-decoration: none;
     border-radius: 7px;
@@ -87,7 +87,7 @@ body {
 }
 
 .btn:hover {
-    background: #1d4ed8;
+    background: #68785A;
 }
 
 
@@ -104,7 +104,7 @@ body {
 
 .login-box {
     width: 380px;
-    background: white;
+    background: #FFFDF7;
     padding: 35px;
     border-radius: 12px;
     box-shadow: 0 5px 20px rgba(0,0,0,0.10);
@@ -112,7 +112,7 @@ body {
 
 .login-box h2 {
     text-align: center;
-    color: #1e3a8a;
+    color: #424B3A;
     margin-bottom: 25px;
 }
 
@@ -125,21 +125,22 @@ body {
 .login-box input {
     width: 100%;
     padding: 12px;
-    border: 1px solid #cbd5e1;
+    border: 1px solid #D8D5C8;
+    background: #FFFFFF;
     border-radius: 6px;
     margin-bottom: 18px;
     outline: none;
 }
 
 .login-box input:focus {
-    border-color: #2563eb;
+    border-color: #788768;
 }
 
 .login-box button {
     width: 100%;
     padding: 12px;
     border: none;
-    background: #2563eb;
+    background: #788768;
     color: white;
     border-radius: 6px;
     font-size: 16px;
@@ -147,7 +148,7 @@ body {
 }
 
 .login-box button:hover {
-    background: #1d4ed8;
+    background: #68785A;
 }
 
 .login-link {
@@ -156,7 +157,7 @@ body {
 }
 
 .login-link a {
-    color: #2563eb;
+    color: #424B3A;
     text-decoration: none;
 }
 
@@ -168,7 +169,7 @@ body {
 .form-container {
     max-width: 750px;
     margin: 40px auto;
-    background: white;
+    background: #FFFDF7;
     padding: 35px;
     border-radius: 12px;
     box-shadow: 0 5px 20px rgba(0,0,0,0.08);
@@ -176,7 +177,7 @@ body {
 
 .form-container h2 {
     text-align: center;
-    color: #1e3a8a;
+    color: #424B3A;
     margin-bottom: 30px;
 }
 
@@ -195,7 +196,8 @@ body {
 .form-group textarea {
     width: 100%;
     padding: 12px;
-    border: 1px solid #cbd5e1;
+    border: 1px solid #D8D5C8;
+    background: #FFFFFF;
     border-radius: 6px;
     outline: none;
     font-size: 15px;
@@ -204,7 +206,7 @@ body {
 .form-group input:focus,
 .form-group select:focus,
 .form-group textarea:focus {
-    border-color: #2563eb;
+    border-color: #788768;
 }
 
 .form-group textarea {
@@ -221,7 +223,7 @@ body {
 .submit-btn {
     flex: 1;
     padding: 12px;
-    background: #16a34a;
+    background: #788768;
     color: white;
     border: none;
     border-radius: 6px;
@@ -230,13 +232,13 @@ body {
 }
 
 .submit-btn:hover {
-    background: #15803d;
+    background: #68785A;
 }
 
 .clear-btn {
     flex: 1;
     padding: 12px;
-    background: #64748b;
+    background: #879477;
     color: white;
     border: none;
     border-radius: 6px;
@@ -245,7 +247,7 @@ body {
 }
 
 .clear-btn:hover {
-    background: #475569;
+    background: #68785A;
 }
 
 
@@ -261,12 +263,12 @@ body {
 
 .status-container h2 {
     text-align: center;
-    color: #1e3a8a;
+    color: #424B3A;
     margin-bottom: 25px;
 }
 
 .search-box {
-    background: white;
+    background: #FFFDF7;
     padding: 25px;
     border-radius: 10px;
     box-shadow: 0 4px 15px rgba(0,0,0,0.08);
@@ -276,13 +278,14 @@ body {
 .search-box input {
     width: 70%;
     padding: 12px;
-    border: 1px solid #cbd5e1;
+    border: 1px solid #D8D5C8;
+    background: #FFFFFF;
     border-radius: 6px;
 }
 
 .search-box button {
     padding: 12px 20px;
-    background: #2563eb;
+    background: #788768;
     color: white;
     border: none;
     border-radius: 6px;
@@ -290,14 +293,14 @@ body {
 }
 
 .search-box button:hover {
-    background: #1d4ed8;
+    background: #68785A;
 }
 
 
 /* STATUS CARD */
 
 .status-card {
-    background: white;
+    background: #FFFDF7;
     padding: 25px;
     border-radius: 10px;
     box-shadow: 0 4px 15px rgba(0,0,0,0.08);
@@ -305,13 +308,13 @@ body {
 }
 
 .status-card h3 {
-    color: #1e3a8a;
+    color: #424B3A;
     margin-bottom: 15px;
 }
 
 .status-card p {
     margin: 8px 0;
-    color: #475569;
+    color: #333333;
 }
 
 
@@ -338,7 +341,7 @@ body {
 ============================== */
 
 footer {
-    background: #1e293b;
+    background: #879477;
     color: white;
     text-align: center;
     padding: 18px;

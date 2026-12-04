@@ -12,14 +12,14 @@
         }
 
         body {
-            background: #f4f6f9;
+            background: #F7F3E9;
             margin: 0;
-            color: #333;
+            color: #333333;
         }
 
         /* Header */
         header {
-            background-color: #6bb6d9;
+            background-color: #879477;
             color: white;
             text-align: center;
             padding: 20px;
@@ -37,7 +37,7 @@
 
         /* Navigation */
         nav {
-            background-color: white;
+            background-color: #F1EBDD;
             text-align: center;
             padding: 12px;
             box-shadow: 0 2px 5px rgba(0,0,0,0.1);
@@ -45,13 +45,13 @@
 
         nav a {
             text-decoration: none;
-            color: #287da5;
+            color: #424B3A;
             font-weight: bold;
             margin: 0 12px;
         }
 
         nav a:hover {
-            color: #155d7d;
+            color: #68785A;
         }
 
         .container {
@@ -61,10 +61,10 @@
         }
 
         .box {
-            background: white;
+            background: #FFFDF7;
             padding: 25px;
             border-radius: 10px;
-            box-shadow: 0 3px 10px #ddd;
+            box-shadow: 0 3px 10px #D8D5C8;
             margin-bottom: 25px;
         }
 
@@ -81,19 +81,20 @@
             padding: 11px;
             width: 300px;
             max-width: 100%;
-            border: 1px solid #cbd5e1;
+            background: #FFFFFF;
+            border: 1px solid #D8D5C8;
             border-radius: 6px;
             outline: none;
             font-size: 15px;
         }
 
         input:focus {
-            border-color: #6bb6d9;
+            border-color: #788768;
         }
 
         button {
             padding: 11px 24px;
-            background: #6bb6d9;
+            background: #788768;
             color: white;
             border: none;
             border-radius: 6px;
@@ -103,7 +104,7 @@
         }
 
         button:hover {
-            background: #4d9fc5;
+            background: #68785A;
         }
 
         button:disabled {
@@ -123,13 +124,13 @@
 
         th, td {
             padding: 12px;
-            border: 1px solid #e2e8f0;
+            border: 1px solid #D8D5C8;
             text-align: center;
             font-size: 14px;
         }
 
         th {
-            background: #1e293b;
+            background: #879477;
             color: white;
         }
 
@@ -165,7 +166,7 @@
         }
 
         footer {
-            background-color: #4d9fc5;
+            background-color: #879477;
             color: white;
             text-align: center;
             padding: 15px;
@@ -211,7 +212,7 @@
     <div class="container">
         <!-- SEARCH BOX -->
         <div class="box">
-            <h2 align="center" style="color: #287da5;">Track Leave Application</h2>
+            <h2 align="center" style="color: #424B3A;">Track Leave Application</h2>
             <form id="statusForm" onsubmit="searchStatus(event)">
                 <div class="search-row">
                     <input type="text" id="prn" inputmode="numeric" pattern="[0-9]{9}" maxlength="9" placeholder="Enter 9-digit PRN (e.g. 123456789)" oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 9)" required title="PRN must be a 9-digit number">
@@ -223,7 +224,7 @@
 
         <!-- RESULT -->
         <div class="box" id="resultBox" style="display:none;">
-            <h3 align="center" style="color: #287da5; margin-bottom: 15px;">Your Leave Applications</h3>
+            <h3 align="center" style="color: #424B3A; margin-bottom: 15px;">Your Leave Applications</h3>
             <div class="table-responsive">
                 <table>
                     <thead>
@@ -235,6 +236,7 @@
                             <th>From</th>
                             <th>To</th>
                             <th>Reason</th>
+                            <th>Attachment</th>
                             <th>Status</th>
                         </tr>
                     </thead>
@@ -253,25 +255,23 @@
     <script src="supabase.js"></script>
 
     <script>
-        // Check for URL parameter ?prn=... on load
         window.addEventListener("DOMContentLoaded", () => {
-            const urlParams = new URLSearchParams(window.location.search);
-            const prnParam = urlParams.get("prn");
-            if (prnParam) {
-                document.getElementById("prn").value = prnParam;
-                executeSearch(prnParam);
+            const student = getSessionStudent();
+            const prnInput = document.getElementById("prn");
+            const message = document.getElementById("message");
+
+            if (student && student.prn) {
+                prnInput.value = student.prn;
+                prnInput.readOnly = true;
+                executeSearch(student.prn);
             } else {
-                // Check if student session has PRN
-                try {
-                    const sessionStudent = sessionStorage.getItem("currentStudent");
-                    if (sessionStudent) {
-                        const s = JSON.parse(sessionStudent);
-                        if (s.prn) {
-                            document.getElementById("prn").value = s.prn;
-                            executeSearch(s.prn);
-                        }
-                    }
-                } catch(e) {}
+                const urlParams = new URLSearchParams(window.location.search);
+                const prnParam = urlParams.get("prn");
+                if (prnParam) {
+                    prnInput.value = prnParam;
+                }
+                message.innerHTML = `🔒 Please <a href="student_login.html" style="color: #424B3A; text-decoration: underline;">login with your PRN</a> to view your leave applications.`;
+                message.style.color = "#b45309";
             }
         });
 
@@ -286,96 +286,128 @@
             const resultBox = document.getElementById("resultBox");
             const resultTbody = document.getElementById("result");
             const searchBtn = document.getElementById("searchBtn");
+            const student = getSessionStudent();
 
-            if (!prn) return;
+            if (!student || !student.prn) {
+                resultBox.style.display = "none";
+                message.innerHTML = `🔒 Please <a href="student_login.html" style="color: #424B3A; text-decoration: underline;">login as a student</a> to view your own leave applications.`;
+                message.style.color = "#dc2626";
+                return;
+            }
+
+            if (prn !== student.prn) {
+                resultBox.style.display = "none";
+                message.innerHTML = `🔒 Access denied: You can only view leave applications for your logged-in PRN (<b>${escapeHtml(student.prn)}</b>).`;
+                message.style.color = "#dc2626";
+                return;
+            }
+
+            if (!window.supabaseClient) {
+                message.innerHTML = "❌ Supabase connection unavailable. Please refresh and try again.";
+                message.style.color = "#dc2626";
+                return;
+            }
 
             searchBtn.disabled = true;
             searchBtn.innerText = "Searching...";
             message.innerHTML = "";
             resultBox.style.display = "none";
 
-            let applications = [];
+            try {
+                let rawApplications = [];
 
-            // 1. Fetch from Supabase Database
-            if (window.supabaseClient) {
-                try {
+                if (student.session_token) {
+                    const { data: rpcData, error: rpcError } = await supabaseClient.rpc("get_student_leaves", {
+                        p_session_token: student.session_token
+                    });
+
+                    if (!rpcError && rpcData) {
+                        if (!rpcData.success) {
+                            clearSessionStudent();
+                            message.innerHTML = `🔒 ${escapeHtml(rpcData.error || "Session expired.")} <a href="student_login.html" style="color: #424B3A; text-decoration: underline;">Login again</a>`;
+                            message.style.color = "#dc2626";
+                            return;
+                        }
+                        rawApplications = rpcData.applications || [];
+                    } else if (isRpcMissingError(rpcError)) {
+                        const { data, error } = await supabaseClient
+                            .from("leave_applications")
+                            .select("*")
+                            .eq("prn", student.prn)
+                            .order("created_at", { ascending: false });
+
+                        if (error) throw error;
+                        rawApplications = data || [];
+                    } else {
+                        throw rpcError || new Error("Unable to fetch leave applications.");
+                    }
+                } else {
                     const { data, error } = await supabaseClient
                         .from("leave_applications")
                         .select("*")
-                        .eq("prn", prn)
+                        .eq("prn", student.prn)
                         .order("created_at", { ascending: false });
 
-                    if (!error && Array.isArray(data)) {
-                        applications = data.map(app => ({
-                            id: app.id ? `LA${String(app.id).padStart(3, "0")}` : "LA-APP",
-                            studentName: app.student_name,
-                            department: app.department || "N/A",
-                            leaveType: app.leave_type,
-                            fromDate: app.from_date,
-                            toDate: app.to_date,
-                            reason: app.reason,
-                            status: app.status || "Pending"
-                        }));
-                    }
-                } catch (err) {
-                    console.warn("Supabase fetch error:", err);
+                    if (error) throw error;
+                    rawApplications = data || [];
                 }
-            }
 
-            // 2. Fallback to LocalStorage if nothing found in cloud
-            if (applications.length === 0) {
-                try {
-                    const localApps = JSON.parse(localStorage.getItem("leaveApplications")) || [];
-                    const filteredLocal = localApps.filter(app => app.prn === prn);
-                    filteredLocal.forEach((app, idx) => {
-                        applications.push({
-                            id: `LA${String(idx + 1).padStart(3, "0")}`,
-                            studentName: app.studentName,
-                            department: app.department || "N/A",
-                            leaveType: app.leaveType,
-                            fromDate: app.fromDate,
-                            toDate: app.toDate,
-                            reason: app.reason,
-                            status: app.status || "Pending"
-                        });
-                    });
-                } catch (e) {}
-            }
+                const applications = rawApplications.map(app => ({
+                    id: app.id ? `LA${String(app.id).padStart(3, "0")}` : "LA-APP",
+                    studentName: app.student_name,
+                    department: app.department || "N/A",
+                    leaveType: app.leave_type,
+                    fromDate: app.from_date,
+                    toDate: app.to_date,
+                    reason: app.reason,
+                    documentUrl: app.document_url || null,
+                    status: app.status || "Pending"
+                }));
 
-            searchBtn.disabled = false;
-            searchBtn.innerText = "Check Status";
+                if (applications.length === 0) {
+                    message.innerHTML = `❌ No leave applications found for PRN: <b>${escapeHtml(student.prn)}</b>`;
+                    message.style.color = "#dc2626";
+                    return;
+                }
 
-            if (applications.length === 0) {
-                message.innerHTML = `❌ No leave applications found for PRN: <b>${prn}</b>`;
+                resultTbody.innerHTML = "";
+                applications.forEach(app => {
+                    const statusLower = (app.status || "pending").toLowerCase();
+                    let badgeClass = "status-pending";
+                    if (statusLower === "approved") badgeClass = "status-approved";
+                    if (statusLower === "rejected") badgeClass = "status-rejected";
+
+                    const safeHref = getSafeDocumentHref(app.documentUrl);
+                    const docLink = safeHref
+                        ? `<a href="${escapeHtml(safeHref)}" target="_blank" rel="noopener noreferrer" style="color: #424B3A; font-weight: bold; text-decoration: underline;">📎 View</a>`
+                        : `<span style="color: #94a3b8;">None</span>`;
+
+                    resultTbody.innerHTML += `
+                        <tr>
+                            <td><b>${escapeHtml(app.id)}</b></td>
+                            <td>${escapeHtml(app.studentName)}</td>
+                            <td>${escapeHtml(app.department)}</td>
+                            <td>${escapeHtml(app.leaveType)}</td>
+                            <td>${escapeHtml(app.fromDate)}</td>
+                            <td>${escapeHtml(app.toDate)}</td>
+                            <td>${escapeHtml(app.reason)}</td>
+                            <td>${docLink}</td>
+                            <td><span class="status-badge ${badgeClass}">${escapeHtml(app.status)}</span></td>
+                        </tr>
+                    `;
+                });
+
+                resultBox.style.display = "block";
+                message.innerHTML = `✅ Found <b>${applications.length}</b> application(s) for PRN: <b>${escapeHtml(student.prn)}</b>`;
+                message.style.color = "#16a34a";
+            } catch (err) {
+                console.error("Supabase fetch error:", err);
+                message.innerHTML = `❌ Error loading applications: ${escapeHtml(err.message || "Database error")}`;
                 message.style.color = "#dc2626";
-                return;
+            } finally {
+                searchBtn.disabled = false;
+                searchBtn.innerText = "Check Status";
             }
-
-            // Render Results
-            resultTbody.innerHTML = "";
-            applications.forEach(app => {
-                const statusLower = (app.status || "pending").toLowerCase();
-                let badgeClass = "status-pending";
-                if (statusLower === "approved") badgeClass = "status-approved";
-                if (statusLower === "rejected") badgeClass = "status-rejected";
-
-                resultTbody.innerHTML += `
-                    <tr>
-                        <td><b>${app.id}</b></td>
-                        <td>${app.studentName}</td>
-                        <td>${app.department}</td>
-                        <td>${app.leaveType}</td>
-                        <td>${app.fromDate}</td>
-                        <td>${app.toDate}</td>
-                        <td>${app.reason}</td>
-                        <td><span class="status-badge ${badgeClass}">${app.status}</span></td>
-                    </tr>
-                `;
-            });
-
-            resultBox.style.display = "block";
-            message.innerHTML = `✅ Found <b>${applications.length}</b> application(s) for PRN: <b>${prn}</b>`;
-            message.style.color = "#16a34a";
         }
     </script>
 </body>
